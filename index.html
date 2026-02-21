@@ -1,0 +1,1097 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="description" content="سایت تبدیل متن به تصویر بدون هوش مصنوعی — پوسترهای جذاب با Canvas" />
+  
+  <title>Aivon</title>
+
+  <style>
+    :root{
+      --bg0:#070a16;
+      --bg1:#0b1020;
+      --card: rgba(255,255,255,.06);
+      --card2: rgba(255,255,255,.09);
+      --stroke: rgba(255,255,255,.14);
+      --txt: rgba(255,255,255,.92);
+      --muted: rgba(255,255,255,.65);
+      --brand1:#7c3aed; /* purple */
+      --brand2:#06b6d4; /* cyan */
+      --brand3:#22c55e; /* green */
+      --warn:#f59e0b;
+      --danger:#ef4444;
+      --shadow: 0 18px 60px rgba(0,0,0,.55);
+      --radius: 18px;
+      --radius2: 24px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono","Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji","Segoe UI Emoji";
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family: var(--sans);
+      color: var(--txt);
+      background:
+        radial-gradient(1200px 700px at 15% 10%, rgba(124,58,237,.35), transparent 55%),
+        radial-gradient(1000px 650px at 85% 25%, rgba(6,182,212,.30), transparent 55%),
+        radial-gradient(900px 600px at 55% 95%, rgba(34,197,94,.20), transparent 55%),
+        linear-gradient(180deg, var(--bg0), var(--bg1));
+      overflow-x:hidden;
+    }
+
+    /* subtle animated noise */
+    .noise{
+      pointer-events:none;
+      position:fixed; inset:0;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23n)' opacity='.25'/%3E%3C/svg%3E");
+      mix-blend-mode:overlay;
+      opacity:.15;
+      animation: noiseMove 6s infinite linear;
+    }
+    @keyframes noiseMove{
+      0%{ transform:translate3d(0,0,0); }
+      50%{ transform:translate3d(-2%, 1%, 0); }
+      100%{ transform:translate3d(0,0,0); }
+    }
+
+    /* scanlines */
+    .scanlines{
+      pointer-events:none;
+      position:fixed; inset:0;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255,255,255,.035),
+        rgba(255,255,255,.035) 1px,
+        transparent 2px,
+        transparent 6px
+      );
+      opacity:.12;
+      mix-blend-mode:overlay;
+    }
+
+    .wrap{
+      width:min(1180px, 92vw);
+      margin: 22px auto 80px;
+      position:relative;
+    }
+
+    /* header */
+    header{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:16px;
+      padding: 14px 16px;
+      border:1px solid var(--stroke);
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.04));
+      border-radius: var(--radius2);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+      position:sticky;
+      top:14px;
+      z-index:50;
+    }
+
+    .brand{
+      display:flex;
+      align-items:center;
+      gap:12px;
+      min-width: 280px;
+    }
+    .brand .logo{
+      width:44px; height:44px;
+      border-radius: 14px;
+      border:1px solid rgba(255,255,255,.18);
+      background:
+        radial-gradient(18px 18px at 30% 25%, rgba(255,255,255,.25), transparent 60%),
+        linear-gradient(135deg, rgba(124,58,237,.55), rgba(6,182,212,.45));
+      box-shadow: 0 10px 28px rgba(124,58,237,.22), 0 10px 28px rgba(6,182,212,.14);
+      display:grid; place-items:center;
+      overflow:hidden;
+      position:relative;
+    }
+    .brand .logo img{
+      width:78%;
+      height:78%;
+      object-fit:contain;
+      filter: drop-shadow(0 8px 16px rgba(0,0,0,.5));
+    }
+    .brand h1{
+      margin:0;
+      font-size: 15px;
+      font-weight: 750;
+      letter-spacing:.2px;
+      line-height:1.2;
+    }
+    .brand .sub{
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    /* ✅ headers beside each other (nav items inline) */
+    nav{
+      display:flex;
+      align-items:center;
+      gap: 10px;
+      flex-wrap:wrap;
+      justify-content:center;
+    }
+    .chip{
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.05);
+      color: rgba(255,255,255,.86);
+      padding: 9px 11px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      cursor:pointer;
+      user-select:none;
+      transition: transform .15s ease, background .15s ease, border-color .15s ease;
+      position:relative;
+      overflow:hidden;
+    }
+    .chip:before{
+      content:"";
+      position:absolute; inset:-40%;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.18), transparent 60%);
+      transform: translateX(-30%);
+      transition: transform .35s ease;
+    }
+    .chip:hover{
+      transform: translateY(-1px);
+      border-color: rgba(255,255,255,.26);
+      background: rgba(255,255,255,.08);
+    }
+    .chip:hover:before{ transform: translateX(0%); }
+    .chip.active{
+      border-color: rgba(6,182,212,.55);
+      background: rgba(6,182,212,.11);
+      box-shadow: 0 10px 30px rgba(6,182,212,.12);
+    }
+
+    .actions{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      min-width: 260px;
+      justify-content:flex-end;
+    }
+
+    .btn{
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: rgba(255,255,255,.9);
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      cursor:pointer;
+      transition: transform .15s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease;
+      display:inline-flex;
+      gap:8px;
+      align-items:center;
+      user-select:none;
+    }
+    .btn:hover{
+      transform: translateY(-1px);
+      background: rgba(255,255,255,.09);
+      border-color: rgba(255,255,255,.22);
+    }
+    .btn.primary{
+      border-color: rgba(124,58,237,.45);
+      background: linear-gradient(135deg, rgba(124,58,237,.25), rgba(6,182,212,.15));
+      box-shadow: 0 14px 38px rgba(124,58,237,.10);
+    }
+    .btn.primary:hover{ box-shadow: 0 14px 46px rgba(124,58,237,.16); }
+    .btn.danger{
+      border-color: rgba(239,68,68,.40);
+      background: rgba(239,68,68,.12);
+    }
+
+    /* hero */
+    .hero{
+      margin-top: 18px;
+      display:grid;
+      grid-template-columns: 1.15fr .85fr;
+      gap: 16px;
+      align-items:stretch;
+    }
+    @media (max-width: 980px){
+      header{ position:relative; top:0; }
+      .hero{ grid-template-columns: 1fr; }
+      .brand, .actions{ min-width: unset; }
+    }
+
+    .panel{
+      border: 1px solid var(--stroke);
+      background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03));
+      border-radius: var(--radius2);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+      overflow:hidden;
+      position:relative;
+    }
+    .panel .pad{ padding: 16px; }
+
+    .title{
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 820;
+      letter-spacing: .2px;
+    }
+    .typewriter{
+      font-family: var(--mono);
+      color: rgba(255,255,255,.78);
+      font-size: 12.5px;
+      line-height:1.9;
+      min-height: 44px;
+      border-right: 2px solid rgba(6,182,212,.6);
+      padding-right: 10px;
+      animation: caret 1.1s steps(1) infinite;
+    }
+    @keyframes caret{
+      0%,49%{ border-right-color: rgba(6,182,212,.0); }
+      50%,100%{ border-right-color: rgba(6,182,212,.65); }
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    @media (max-width: 640px){
+      .grid{ grid-template-columns: 1fr; }
+    }
+
+    label{
+      display:block;
+      font-size: 12px;
+      color: rgba(255,255,255,.72);
+      margin-bottom: 6px;
+    }
+
+    textarea, input[type="text"], input[type="number"], select{
+      width:100%;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(10,14,28,.65);
+      color: rgba(255,255,255,.92);
+      outline:none;
+      padding: 12px 12px;
+      font-size: 13px;
+      transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+    }
+    textarea{
+      min-height: 150px;
+      resize: vertical;
+      line-height:1.8;
+    }
+    textarea:focus, input:focus, select:focus{
+      border-color: rgba(6,182,212,.45);
+      box-shadow: 0 0 0 5px rgba(6,182,212,.10);
+    }
+
+    .row{
+      display:flex;
+      gap: 10px;
+      flex-wrap:wrap;
+      align-items:center;
+    }
+
+    .hint{
+      font-size: 12px;
+      color: rgba(255,255,255,.62);
+      line-height:1.7;
+    }
+
+    /* preview side */
+    .previewWrap{
+      display:flex;
+      flex-direction:column;
+      height:100%;
+    }
+    .previewTop{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding: 12px 14px;
+      border-bottom:1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.03);
+    }
+    .badge{
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.05);
+      color: rgba(255,255,255,.72);
+    }
+
+    .canvasArea{
+      padding: 14px;
+      display:grid;
+      place-items:center;
+      position:relative;
+    }
+    canvas{
+      width:100%;
+      height:auto;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.25);
+      box-shadow: 0 14px 46px rgba(0,0,0,.42);
+    }
+
+    /* corner icon inside page */
+    .cornerIcon{
+      position: fixed;
+      bottom: 18px;
+      left: 18px;
+      width: 54px;
+      height: 54px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(255,255,255,.06);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 18px 60px rgba(0,0,0,.55);
+      display:grid;
+      place-items:center;
+      overflow:hidden;
+      z-index:60;
+      transition: transform .2s ease, border-color .2s ease, background .2s ease;
+    }
+    .cornerIcon:hover{
+      transform: translateY(-2px) rotate(-1deg);
+      border-color: rgba(6,182,212,.45);
+      background: rgba(255,255,255,.09);
+    }
+    .cornerIcon img{
+      width:70%;
+      height:70%;
+      object-fit:contain;
+      filter: drop-shadow(0 10px 18px rgba(0,0,0,.55));
+    }
+
+    /* cool glow orbs */
+    .orb{
+      position:absolute;
+      width: 520px;
+      height: 520px;
+      border-radius: 999px;
+      filter: blur(26px);
+      opacity:.22;
+      mix-blend-mode:screen;
+      animation: floaty 10s ease-in-out infinite;
+      pointer-events:none;
+    }
+    .orb.one{
+      top:-180px; right:-200px;
+      background: radial-gradient(circle at 30% 30%, rgba(124,58,237,.9), transparent 60%),
+                  radial-gradient(circle at 70% 70%, rgba(6,182,212,.7), transparent 55%);
+    }
+    .orb.two{
+      bottom:-220px; left:-240px;
+      background: radial-gradient(circle at 30% 30%, rgba(34,197,94,.85), transparent 60%),
+                  radial-gradient(circle at 60% 60%, rgba(6,182,212,.55), transparent 55%);
+      animation-duration: 12s;
+    }
+    @keyframes floaty{
+      0%,100%{ transform: translate3d(0,0,0) scale(1); }
+      50%{ transform: translate3d(14px,-10px,0) scale(1.04); }
+    }
+
+    /* toast */
+    .toast{
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      background: rgba(10,14,28,.78);
+      border:1px solid rgba(255,255,255,.14);
+      backdrop-filter: blur(14px);
+      padding: 10px 12px;
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      z-index: 80;
+      opacity: 0;
+      transform: translateY(-10px);
+      transition: opacity .2s ease, transform .2s ease;
+      max-width: min(420px, 92vw);
+      font-size: 12.5px;
+      color: rgba(255,255,255,.84);
+    }
+    .toast.show{ opacity:1; transform: translateY(0); }
+
+    footer{
+      margin-top: 16px;
+      padding: 16px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: var(--radius2);
+      background: rgba(255,255,255,.03);
+      color: rgba(255,255,255,.68);
+      font-size: 12.5px;
+      line-height:1.9;
+    }
+    footer code{
+      font-family: var(--mono);
+      color: rgba(255,255,255,.82);
+    }
+  </style>
+</head>
+<body>
+  <div class="noise"></div>
+  <div class="scanlines"></div>
+
+  <a class="cornerIcon" href="#top" title="برگشت بالا">
+    <img src="assets/icon.png" alt="icon" />
+  </a>
+
+  <div class="wrap" id="top">
+    <div class="orb one"></div>
+    <div class="orb two"></div>
+
+    <header>
+      <div class="brand" aria-label="Brand">
+        <div class="logo" aria-hidden="true">
+          <img src="assets/icon.png" alt="" />
+        </div>
+        <div>
+          <h1>AI • <span id="nameSlot">اسمِ شما</span> • برنامه‌نویسی • بات</h1>
+          <div class="sub">TEXT → IMAGE (No-AI) • Canvas Poster Studio</div>
+        </div>
+      </div>
+
+      <!-- ✅ هدرها کنار هم -->
+      <nav aria-label="Main">
+        <div class="chip active" data-preset="neon">نیون</div>
+        <div class="chip" data-preset="glass">گلس</div>
+        <div class="chip" data-preset="matrix">ماتریکس</div>
+        <div class="chip" data-preset="minimal">مینیمال</div>
+        <div class="chip" data-preset="sunset">سانست</div>
+      </nav>
+
+      <div class="actions">
+        <button class="btn" id="btnRandom">افکت رندوم</button>
+        <button class="btn primary" id="btnRender">ساخت عکس</button>
+        <button class="btn" id="btnDownload">دانلود PNG</button>
+        <button class="btn danger" id="btnReset">ریست</button>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="panel">
+        <div class="pad">
+          <h2 class="title">متن بده، عکس بگیر (بدون هوش مصنوعی)</h2>
+          <div class="typewriter" id="typewriter"></div>
+
+          <div style="height:10px"></div>
+
+          <label for="yourName">اسم شما (برای داخل پوستر)</label>
+          <input id="yourName" type="text" placeholder="مثلاً: علی / Sara / ...">
+
+          <div style="height:10px"></div>
+
+          <label for="text">متن شما</label>
+          <textarea id="text" placeholder="اینجا متن طولانی‌ات رو بنویس... (هرچی طولانی‌تر، پوستر جذاب‌تر)"></textarea>
+
+          <div class="grid">
+            <div>
+              <label for="size">سایز خروجی</label>
+              <select id="size">
+                <option value="1080x1080">1080×1080 (اینستاگرام)</option>
+                <option value="1080x1350">1080×1350 (پست عمودی)</option>
+                <option value="1920x1080">1920×1080 (والپیپر)</option>
+                <option value="1280x720">1280×720 (HD)</option>
+              </select>
+            </div>
+            <div>
+              <label for="fontSize">اندازه فونت</label>
+              <input id="fontSize" type="number" min="16" max="64" step="1" value="34" />
+            </div>
+
+            <div>
+              <label for="accent">رنگ Accent</label>
+              <select id="accent">
+                <option value="cyan">Cyan</option>
+                <option value="purple">Purple</option>
+                <option value="green">Green</option>
+                <option value="orange">Orange</option>
+                <option value="pink">Pink</option>
+              </select>
+            </div>
+            <div>
+              <label for="density">شدت افکت‌ها</label>
+              <select id="density">
+                <option value="low">کم</option>
+                <option value="mid" selected>متوسط</option>
+                <option value="high">زیاد</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="height:12px"></div>
+
+          <div class="row">
+            <button class="btn primary" id="btnRender2">ساخت عکس (سریع)</button>
+            <button class="btn" id="btnCopy">کپی کردن متن</button>
+            <span class="hint">خروجی واقعاً «عکس» است: متن روی Canvas رندر می‌شود و PNG می‌گیری.</span>
+          </div>
+
+          <div style="height:10px"></div>
+
+          <div class="hint">
+            نکته: چون «بدون AI» هستیم، این سایت متن رو تحلیل نمی‌کنه؛ فقط با طراحی و افکت‌ها ازش پوستر می‌سازه.
+          </div>
+        </div>
+      </div>
+
+      <div class="panel previewWrap">
+        <div class="previewTop">
+          <div class="badge">PREVIEW • Canvas</div>
+          <div class="row">
+            <span class="badge" id="statusBadge">آماده</span>
+          </div>
+        </div>
+        <div class="canvasArea">
+          <canvas id="c" width="1080" height="1080"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div><strong>اسم پروژه:</strong> <code>AI • اسم شما • برنامه‌نویسی • بات</code></div>
+      <div><strong>تکنولوژی:</strong> فقط <code>HTML/CSS/JS</code> + <code>Canvas API</code> (بدون هوش مصنوعی، بدون سرور)</div>
+      <div><strong>جاگذاری آیکن:</strong> فایل <code>assets/icon.png</code> هم برای favicon و هم گوشه سایت استفاده می‌شود.</div>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // =========================
+    //  Small helpers
+    // =========================
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+    const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+
+    const toastEl = $("#toast");
+    let toastTimer = null;
+    function toast(msg){
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(()=> toastEl.classList.remove("show"), 2200);
+    }
+
+    // =========================
+    //  Typewriter (cool intro)
+    // =========================
+    const typeEl = $("#typewriter");
+    const lines = [
+      "🧠 اینجا «هوش مصنوعی» نداریم، ولی «حسِ AI» رو با طراحی می‌سازیم!",
+      "🧩 متن رو می‌دی → روی Canvas تایپوگرافی می‌کنیم → PNG تحویل می‌گیری.",
+      "⚡ افکت‌های نیون/گلس/ماتریکس/مینیمال/سانست + پارتیکل سبک.",
+      "👾 برای اسمِ تو + برنامه‌نویسی + بات ساخته شده."
+    ];
+    let li = 0, ci = 0, back = false;
+    function tick(){
+      const target = lines[li];
+      if(!back){
+        ci++;
+        typeEl.textContent = target.slice(0, ci);
+        if(ci >= target.length){
+          back = true;
+          setTimeout(tick, 900);
+          return;
+        }
+      }else{
+        ci--;
+        typeEl.textContent = target.slice(0, ci);
+        if(ci <= 0){
+          back = false;
+          li = (li + 1) % lines.length;
+        }
+      }
+      setTimeout(tick, back ? 18 : 24);
+    }
+    tick();
+
+    // =========================
+    //  Canvas poster engine (No AI)
+    // =========================
+    const canvas = $("#c");
+    const ctx = canvas.getContext("2d");
+
+    const statusBadge = $("#statusBadge");
+
+    const state = {
+      preset: "neon",
+      accent: "cyan",
+      density: "mid",
+      name: "",
+      text: "",
+      fontSize: 34,
+      w: 1080,
+      h: 1080
+    };
+
+    const accentMap = {
+      cyan:   ["#06b6d4", "#22d3ee"],
+      purple: ["#7c3aed", "#a78bfa"],
+      green:  ["#22c55e", "#86efac"],
+      orange: ["#f59e0b", "#fbbf24"],
+      pink:   ["#ec4899", "#f9a8d4"]
+    };
+
+    function setCanvasSizeFromSelect(){
+      const [w,h] = $("#size").value.split("x").map(Number);
+      state.w = w; state.h = h;
+      canvas.width = w; canvas.height = h;
+    }
+
+    function wrapText(ctx, text, maxWidth){
+      // wrap by words, supports Persian/English mixed.
+      const words = text.replace(/\n/g, " \n ").split(/\s+/);
+      const lines = [];
+      let line = "";
+      for(const w of words){
+        if(w === "\n"){
+          lines.push(line.trim());
+          line = "";
+          continue;
+        }
+        const test = (line ? line + " " : "") + w;
+        const width = ctx.measureText(test).width;
+        if(width > maxWidth && line){
+          lines.push(line.trim());
+          line = w;
+        }else{
+          line = test;
+        }
+      }
+      if(line.trim()) lines.push(line.trim());
+      return lines;
+    }
+
+    function gradientBG(preset, w, h, a1, a2){
+      // base background
+      const g = ctx.createLinearGradient(0,0,w,h);
+      if(preset === "neon"){
+        g.addColorStop(0, "#070a16");
+        g.addColorStop(.55, "rgba(124,58,237,.20)");
+        g.addColorStop(1, "#0b1020");
+      } else if(preset === "glass"){
+        g.addColorStop(0, "#070a16");
+        g.addColorStop(.55, "rgba(6,182,212,.18)");
+        g.addColorStop(1, "#080b18");
+      } else if(preset === "matrix"){
+        g.addColorStop(0, "#030613");
+        g.addColorStop(.65, "rgba(34,197,94,.14)");
+        g.addColorStop(1, "#050a16");
+      } else if(preset === "minimal"){
+        g.addColorStop(0, "#0a0f22");
+        g.addColorStop(1, "#0b1020");
+      } else { // sunset
+        g.addColorStop(0, "rgba(245,158,11,.18)");
+        g.addColorStop(.35, "rgba(236,72,153,.14)");
+        g.addColorStop(1, "#070a16");
+      }
+      ctx.fillStyle = g;
+      ctx.fillRect(0,0,w,h);
+
+      // accent orbs
+      function orb(x,y,r, c){
+        const og = ctx.createRadialGradient(x,y, 0, x,y, r);
+        og.addColorStop(0, c);
+        og.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = og;
+        ctx.beginPath();
+        ctx.arc(x,y,r,0,Math.PI*2);
+        ctx.fill();
+      }
+
+      ctx.globalCompositeOperation = "screen";
+      orb(w*0.2, h*0.15, Math.min(w,h)*0.35, hexToRgba(a1, .20));
+      orb(w*0.85, h*0.25, Math.min(w,h)*0.42, hexToRgba(a2, .16));
+      orb(w*0.55, h*0.90, Math.min(w,h)*0.45, "rgba(34,197,94,.10)");
+      ctx.globalCompositeOperation = "source-over";
+
+      // subtle vignette
+      const vg = ctx.createRadialGradient(w*0.5, h*0.5, Math.min(w,h)*0.10, w*0.5, h*0.5, Math.min(w,h)*0.75);
+      vg.addColorStop(0, "rgba(0,0,0,0)");
+      vg.addColorStop(1, "rgba(0,0,0,.55)");
+      ctx.fillStyle = vg;
+      ctx.fillRect(0,0,w,h);
+    }
+
+    function hexToRgba(hex, a){
+      const h = hex.replace("#","");
+      const r = parseInt(h.slice(0,2), 16);
+      const g = parseInt(h.slice(2,4), 16);
+      const b = parseInt(h.slice(4,6), 16);
+      return `rgba(${r},${g},${b},${a})`;
+    }
+
+    function drawGlassCard(x,y,w,h, a1, a2){
+      // card bg
+      ctx.save();
+      ctx.fillStyle = "rgba(255,255,255,.06)";
+      roundRect(x,y,w,h, 26);
+      ctx.fill();
+
+      // border
+      ctx.strokeStyle = "rgba(255,255,255,.14)";
+      ctx.lineWidth = 2;
+      roundRect(x,y,w,h, 26);
+      ctx.stroke();
+
+      // highlight gradient
+      const gg = ctx.createLinearGradient(x,y, x+w, y+h);
+      gg.addColorStop(0, hexToRgba(a2, .18));
+      gg.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = gg;
+      roundRect(x+2,y+2,w-4,h-4, 24);
+      ctx.fill();
+
+      // shimmer
+      ctx.globalAlpha = .45;
+      ctx.fillStyle = "rgba(255,255,255,.05)";
+      for(let i=0;i<10;i++){
+        const yy = y + (h/10)*i;
+        ctx.fillRect(x, yy, w, 1);
+      }
+      ctx.restore();
+    }
+
+    function roundRect(x,y,w,h,r){
+      const rr = Math.min(r, w/2, h/2);
+      ctx.beginPath();
+      ctx.moveTo(x+rr, y);
+      ctx.arcTo(x+w, y, x+w, y+h, rr);
+      ctx.arcTo(x+w, y+h, x, y+h, rr);
+      ctx.arcTo(x, y+h, x, y, rr);
+      ctx.arcTo(x, y, x+w, y, rr);
+      ctx.closePath();
+    }
+
+    function drawParticles(w,h, density, accent){
+      const count = density === "low" ? 60 : density === "high" ? 220 : 130;
+      const [a1,a2] = accentMap[accent];
+      ctx.save();
+      for(let i=0;i<count;i++){
+        const x = Math.random()*w;
+        const y = Math.random()*h;
+        const r = Math.random()*(density==="high"?2.2:1.6)+0.4;
+        const c = Math.random() > .5 ? a1 : a2;
+        ctx.globalAlpha = Math.random()*0.55;
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.arc(x,y,r,0,Math.PI*2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawMatrixRain(w,h, density){
+      const cols = density==="high" ? 52 : density==="low" ? 30 : 40;
+      const colW = w / cols;
+      ctx.save();
+      ctx.globalAlpha = .22;
+      ctx.fillStyle = "rgba(34,197,94,.85)";
+      ctx.font = `${Math.floor(colW*0.82)}px ${state.mono || "monospace"}`;
+      for(let c=0;c<cols;c++){
+        const x = c*colW + colW*0.25;
+        for(let r=0;r<Math.floor(h/(colW*1.2)); r++){
+          if(Math.random() < (density==="high"?.15:.08)){
+            const ch = String.fromCharCode(0x30A0 + Math.floor(Math.random()*96));
+            ctx.fillText(ch, x, r*colW*1.2 + 28);
+          }
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawTextPoster(){
+      setCanvasSizeFromSelect();
+      const {w,h} = state;
+
+      const name = ($("#yourName").value || "اسمِ شما").trim();
+      $("#nameSlot").textContent = name;
+      state.name = name;
+
+      state.text = ($("#text").value || "").trim();
+      state.fontSize = clamp(parseInt($("#fontSize").value || "34", 10), 16, 64);
+      state.accent = $("#accent").value;
+      state.density = $("#density").value;
+
+      const [a1,a2] = accentMap[state.accent];
+
+      statusBadge.textContent = "در حال ساخت...";
+      statusBadge.style.borderColor = "rgba(245,158,11,.35)";
+      statusBadge.style.background = "rgba(245,158,11,.12)";
+
+      // background
+      gradientBG(state.preset, w, h, a1, a2);
+
+      // particles
+      drawParticles(w,h, state.density, state.accent);
+
+      // special preset overlays
+      if(state.preset === "matrix"){
+        drawMatrixRain(w,h, state.density);
+      }
+
+      // main card
+      const pad = Math.round(Math.min(w,h)*0.075);
+      const cardX = pad;
+      const cardY = pad;
+      const cardW = w - pad*2;
+      const cardH = h - pad*2;
+      drawGlassCard(cardX, cardY, cardW, cardH, a1, a2);
+
+      // header stripe
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const hg = ctx.createLinearGradient(cardX, cardY, cardX+cardW, cardY);
+      hg.addColorStop(0, hexToRgba(a1,.55));
+      hg.addColorStop(1, hexToRgba(a2,.35));
+      ctx.fillStyle = hg;
+      roundRect(cardX+16, cardY+16, cardW-32, 14, 999);
+      ctx.fill();
+      ctx.restore();
+
+      // title block
+      const topTitle = `AI • ${state.name} • برنامه‌نویسی • بات`;
+      ctx.save();
+      ctx.direction = "rtl";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "top";
+
+      // title glow
+      ctx.font = `900 ${Math.round(state.fontSize*0.86)}px ${stateFont()}`;
+      ctx.shadowColor = hexToRgba(a1,.55);
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = "rgba(255,255,255,.94)";
+      ctx.fillText(topTitle, cardX + cardW - 36, cardY + 34);
+      ctx.shadowBlur = 0;
+
+      // subtitle
+      ctx.font = `600 ${Math.round(state.fontSize*0.42)}px ${stateFont()}`;
+      ctx.fillStyle = "rgba(255,255,255,.72)";
+      ctx.fillText("Text → Image Poster • ساخته شده بدون هوش مصنوعی", cardX + cardW - 36, cardY + 34 + Math.round(state.fontSize*0.98));
+
+      // divider
+      ctx.globalAlpha = .9;
+      ctx.fillStyle = "rgba(255,255,255,.10)";
+      ctx.fillRect(cardX+28, cardY + 34 + Math.round(state.fontSize*1.75), cardW-56, 1);
+      ctx.restore();
+
+      // body text
+      ctx.save();
+      ctx.direction = "rtl";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "top";
+      const bodyX = cardX + cardW - 44;
+      const bodyY = cardY + 34 + Math.round(state.fontSize*2.15);
+      const bodyW = cardW - 88;
+
+      const baseSize = state.fontSize;
+      ctx.font = `650 ${baseSize}px ${stateFont()}`;
+      ctx.fillStyle = "rgba(255,255,255,.90)";
+
+      const content = state.text || "یک متن طولانی بنویس تا اینجا تبدیل به پوستر خیلی خفن بشه.\nمثلاً درباره هوش مصنوعی، برنامه‌نویسی، بات‌ها، پروژه‌ات، و هرچی دوست داری...";
+      const lines = wrapText(ctx, content, bodyW);
+
+      const lineH = Math.round(baseSize * 1.55);
+      const maxLines = Math.floor((cardY + cardH - 110 - bodyY) / lineH);
+      const shown = lines.slice(0, Math.max(3, maxLines));
+
+      // soft background glow behind text
+      ctx.save();
+      ctx.globalAlpha = .22;
+      const bg = ctx.createRadialGradient(bodyX-bodyW*0.45, bodyY+lineH*2, 20, bodyX-bodyW*0.45, bodyY+lineH*2, bodyW*0.9);
+      const [aa1,aa2] = accentMap[state.accent];
+      bg.addColorStop(0, hexToRgba(aa2,.35));
+      bg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = bg;
+      roundRect(cardX+30, bodyY-10, cardW-60, Math.min(cardH-140, lineH*(shown.length+1)), 22);
+      ctx.fill();
+      ctx.restore();
+
+      // write lines
+      for(let i=0;i<shown.length;i++){
+        const y = bodyY + i*lineH;
+        // neon edge for first few lines
+        if(i < 2 && (state.preset==="neon" || state.preset==="sunset")){
+          ctx.save();
+          ctx.shadowColor = hexToRgba(accentMap[state.accent][0], .55);
+          ctx.shadowBlur = 18;
+          ctx.fillText(shown[i], bodyX, y);
+          ctx.restore();
+        } else {
+          ctx.fillText(shown[i], bodyX, y);
+        }
+      }
+      ctx.restore();
+
+      // footer chips
+      ctx.save();
+      const fx = cardX + 34;
+      const fy = cardY + cardH - 74;
+      const tags = [
+        "No-AI",
+        "Canvas",
+        "HTML/CSS/JS",
+        state.preset.toUpperCase(),
+        state.accent.toUpperCase()
+      ];
+      ctx.font = `700 ${Math.round(baseSize*0.38)}px ${stateFont()}`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+
+      let x = fx;
+      for(const t of tags){
+        const m = ctx.measureText(t);
+        const wChip = Math.round(m.width + 24);
+        const hChip = 32;
+        const g = ctx.createLinearGradient(x,fy, x+wChip, fy);
+        g.addColorStop(0, hexToRgba(a1,.20));
+        g.addColorStop(1, hexToRgba(a2,.12));
+        ctx.fillStyle = g;
+        roundRect(x, fy, wChip, hChip, 999);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,.12)";
+        ctx.lineWidth = 1;
+        roundRect(x, fy, wChip, hChip, 999);
+        ctx.stroke();
+        ctx.fillStyle = "rgba(255,255,255,.78)";
+        ctx.fillText(t, x+12, fy + hChip/2);
+        x += wChip + 10;
+        if(x > cardX + cardW - 180) break;
+      }
+      ctx.restore();
+
+      // signature
+      ctx.save();
+      ctx.direction = "rtl";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "alphabetic";
+      ctx.font = `600 ${Math.round(baseSize*0.34)}px ${stateFont()}`;
+      ctx.fillStyle = "rgba(255,255,255,.55)";
+      ctx.fillText("ساخته‌شده با عشق برای برنامه‌نویسی و بات‌ها", cardX + cardW - 36, cardY + cardH - 30);
+      ctx.restore();
+
+      // final scanline overlay inside canvas
+      ctx.save();
+      ctx.globalAlpha = state.density==="high" ? .10 : state.density==="low" ? .06 : .08;
+      ctx.fillStyle = "rgba(255,255,255,1)";
+      for(let y=0;y<h;y+=6){
+        ctx.fillRect(0,y,w,1);
+      }
+      ctx.restore();
+
+      statusBadge.textContent = "ساخته شد";
+      statusBadge.style.borderColor = "rgba(34,197,94,.35)";
+      statusBadge.style.background = "rgba(34,197,94,.12)";
+      toast("عکس ساخته شد. برای دانلود روی «دانلود PNG» بزن.");
+    }
+
+    function stateFont(){
+      // Browser-safe stack. If you want: add Vazirmatn locally later.
+      return `"Vazirmatn", "IRANSans", "Noto Naskh Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif`;
+    }
+
+    // =========================
+    //  Presets UI
+    // =========================
+    function setPreset(p){
+      state.preset = p;
+      $$(".chip").forEach(el => el.classList.toggle("active", el.dataset.preset === p));
+      toast(`پریست فعال شد: ${p}`);
+      drawTextPoster();
+    }
+
+    $$(".chip").forEach(ch => {
+      ch.addEventListener("click", ()=> setPreset(ch.dataset.preset));
+    });
+
+    $("#btnRandom").addEventListener("click", ()=>{
+      const presets = ["neon","glass","matrix","minimal","sunset"];
+      const accents = Object.keys(accentMap);
+      setPreset(presets[Math.floor(Math.random()*presets.length)]);
+      $("#accent").value = accents[Math.floor(Math.random()*accents.length)];
+      $("#density").value = ["low","mid","high"][Math.floor(Math.random()*3)];
+      drawTextPoster();
+    });
+
+    $("#btnRender").addEventListener("click", drawTextPoster);
+    $("#btnRender2").addEventListener("click", drawTextPoster);
+
+    $("#btnReset").addEventListener("click", ()=>{
+      $("#yourName").value = "";
+      $("#text").value = "";
+      $("#fontSize").value = 34;
+      $("#accent").value = "cyan";
+      $("#density").value = "mid";
+      $("#size").value = "1080x1080";
+      setPreset("neon");
+      toast("ریست شد.");
+    });
+
+    $("#btnDownload").addEventListener("click", ()=>{
+      const a = document.createElement("a");
+      const name = ($("#yourName").value || "poster").trim().replace(/\s+/g,"-");
+      a.download = `poster-${name}-${state.preset}.png`;
+      a.href = canvas.toDataURL("image/png");
+      a.click();
+      toast("دانلود شروع شد.");
+    });
+
+    $("#btnCopy").addEventListener("click", async ()=>{
+      try{
+        await navigator.clipboard.writeText($("#text").value || "");
+        toast("متن کپی شد.");
+      }catch(e){
+        toast("کپی نشد (مرورگر اجازه نداد).");
+      }
+    });
+
+    // live updates (lightweight)
+    ["accent","density","size","fontSize"].forEach(id=>{
+      $("#"+id).addEventListener("change", drawTextPoster);
+    });
+    $("#text").addEventListener("input", ()=>{
+      // cheap debounce
+      clearTimeout(window.__t);
+      window.__t = setTimeout(drawTextPoster, 220);
+    });
+    $("#yourName").addEventListener("input", ()=>{
+      clearTimeout(window.__n);
+      window.__n = setTimeout(drawTextPoster, 220);
+    });
+
+    // initial render
+    drawTextPoster();
+
+    // =========================
+    //  Tiny parallax background
+    // =========================
+    let mx = 0, my = 0;
+    window.addEventListener("mousemove", (e)=>{
+      mx = (e.clientX / window.innerWidth - .5);
+      my = (e.clientY / window.innerHeight - .5);
+      const orbs = document.querySelectorAll(".orb");
+      orbs.forEach((o, i)=>{
+        const s = (i+1) * 10;
+        o.style.transform = `translate3d(${mx*s}px, ${my*s}px, 0)`;
+      });
+    }, {passive:true});
+  </script>
+</body>
+</html>
